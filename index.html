@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UAV Visual Geo-Localization — GCS Viewer</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #182235;
+      --border: #26334d;
+      --text: #e5edf8;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --red: #f43f5e;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --accent: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.2px;
+    }
+    .dot-live {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge strong { color: var(--text); }
+    .badge.scope { border-color: #334155; color: var(--cyan); }
+    .badge.mode-static { border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(420px, 1.45fr) minmax(360px, 1fr);
+      gap: 16px;
+      padding: 16px 20px 24px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1020px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+
+    .map-stage {
+      position: relative;
+      width: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #060912;
+      cursor: crosshair;
+      user-select: none;
+    }
+    .map-stage img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .map-stage svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+    .status-banner {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .status-banner.ok {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+    .status-banner.rejected {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+    }
+    .status-banner.busy {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .field.disabled { opacity: 0.45; }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+    .field label span { color: var(--text); font-family: ui-monospace, monospace; }
+    select, input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+    }
+    select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.06s ease, opacity 0.15s ease;
+    }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .kpi .k { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .kpi .v {
+      font-size: 15px;
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+      margin-top: 2px;
+    }
+
+    .thumb-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .thumb-triple {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .thumb-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .thumb-card.rank-1 { border-color: rgba(56, 189, 248, 0.75); }
+    .thumb-card img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 5px;
+      background: #060912;
+    }
+    .thumb-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, monospace;
+    }
+    .thumb-meta strong { color: var(--text); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-family: ui-monospace, monospace;
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .hint { font-size: 12px; color: var(--muted); margin: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot-live"></span>
+      <span>UAV Visual Geo-Localization &mdash; GCS Viewer</span>
+    </div>
+    <div class="badges">
+      <span class="badge">Map: <strong id="badge-map">loading...</strong></span>
+      <span class="badge">CRS: <strong id="badge-crs">&mdash;</strong></span>
+      <span class="badge">Tiles: <strong id="badge-tiles">&mdash;</strong></span>
+      <span class="badge">Model: <strong id="badge-model">&mdash;</strong></span>
+      <span class="badge" id="badge-mode">Mode: <strong>detecting...</strong></span>
+      <span class="badge scope">Visualization Only &middot; No Flight Control</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="panel-title">
+        <span>Reference Map Overlay</span>
+        <span id="map-hint">Click anywhere on the map to run localization</span>
+      </div>
+      <div class="map-stage" id="map-stage">
+        <img id="map-img" alt="Reference satellite/synthetic map" />
+        <svg id="map-svg"></svg>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:#10b981;border-radius:50%"></span>Ground Truth + Heading</span>
+        <span class="legend-item"><span class="swatch" style="background:#f43f5e;border-radius:50%"></span>Estimated Position</span>
+        <span class="legend-item"><span class="swatch" style="background:rgba(245,158,11,0.35);border:1px solid #f59e0b;border-radius:50%"></span>90% Uncertainty Preview</span>
+        <span class="legend-item"><span class="swatch" style="background:transparent;border:2px dashed #38bdf8;border-radius:50%"></span>Search Radius R</span>
+        <span class="legend-item"><span class="swatch" style="background:transparent;border:2px solid #38bdf8"></span>Top-1 Tile</span>
+      </div>
+      <div id="artifacts-section" style="display:none; margin-top:6px;">
+        <div class="panel-title" style="margin-bottom:6px;">
+          <span>Saved Experiment Artifacts</span>
+          <span id="artifacts-meta"></span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Condition</th><th>Desc</th><th>R@1</th><th>R@5</th><th>Queries</th></tr>
+            </thead>
+            <tbody id="artifacts-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div id="status-banner" class="status-banner">
+        <span id="status-text">READY &mdash; SELECT OR GENERATE A UAV FRAME</span>
+        <span id="status-latency">&mdash;</span>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-random" class="btn-primary">Random UAV Frame</button>
+        <button id="btn-rerun" class="btn-secondary">Re-run Point</button>
+      </div>
+
+      <div class="controls">
+        <div class="field">
+          <label for="ctrl-desc">Descriptor</label>
+          <select id="ctrl-desc"></select>
+        </div>
+        <div class="field">
+          <label for="ctrl-radius">Search Radius R</label>
+          <select id="ctrl-radius">
+            <option value="">Full Map (No Prior)</option>
+            <option value="500">500 m</option>
+            <option value="250">250 m</option>
+            <option value="100">100 m</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ctrl-heading-err">Heading Error <span id="val-heading-err">0&deg;</span></label>
+          <input id="ctrl-heading-err" type="range" min="0" max="45" step="5" value="0" />
+        </div>
+        <div class="field" id="field-noise">
+          <label for="ctrl-noise">Image Noise (&sigma;) <span id="val-noise">0</span></label>
+          <input id="ctrl-noise" type="range" min="0" max="25" step="1" value="0" />
+        </div>
+        <div class="field" id="field-bright">
+          <label for="ctrl-bright">Brightness <span id="val-bright">1.00x</span></label>
+          <input id="ctrl-bright" type="range" min="0.7" max="1.3" step="0.05" value="1.0" />
+        </div>
+        <div class="field">
+          <label for="ctrl-thresh">Reject Threshold <span id="val-thresh">0.00</span></label>
+          <input id="ctrl-thresh" type="range" min="0.0" max="0.95" step="0.05" value="0.0" />
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="k">Horiz. Error</div><div class="v" id="kpi-err">&mdash;</div></div>
+        <div class="kpi"><div class="k">Confidence</div><div class="v" id="kpi-conf">&mdash;</div></div>
+        <div class="kpi"><div class="k">Error Radius</div><div class="v" id="kpi-rad">&mdash;</div></div>
+        <div class="kpi"><div class="k">Altitude</div><div class="v" id="kpi-alt">&mdash;</div></div>
+        <div class="kpi"><div class="k">Heading (Est/GT)</div><div class="v" id="kpi-hdg">&mdash;</div></div>
+        <div class="kpi"><div class="k">Pred UTM (E, N)</div><div class="v" id="kpi-utm" style="font-size:12px;">&mdash;</div></div>
+      </div>
+
+      <div class="panel-title"><span>Query Frame Pre-Processing</span></div>
+      <div class="thumb-pair">
+        <div class="thumb-card">
+          <div class="thumb-meta"><strong>Raw UAV Frame</strong><span>Nadir RGB</span></div>
+          <img id="img-query" alt="Raw UAV frame" />
+        </div>
+        <div class="thumb-card">
+          <div class="thumb-meta"><strong>North-Aligned</strong><span>Telemetry Rotated</span></div>
+          <img id="img-aligned" alt="North-aligned query frame" />
+        </div>
+      </div>
+
+      <div class="panel-title"><span>Top-K Retrieved Map Tiles</span></div>
+      <div class="thumb-triple" id="tiles-grid">
+        <p class="hint" style="grid-column:1/-1;">Run a query to inspect Top-3 candidate tiles.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      mode: "live", // "live" | "static"
+      map: null,
+      staticBundle: null,
+      staticPointId: 0,
+      lastPoint: null,
+      lastHeading: null,
+      busy: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function utmToPixel(x, y) {
+      const [a, , c, , e, f] = state.map.transform;
+      return { col: (x - c) / a, row: (y - f) / e };
+    }
+
+    function metresToPx(m) {
+      return m / Math.abs(state.map.transform[0]);
+    }
+
+    function svgEl(tag, attrs) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, String(v));
+      }
+      return el;
+    }
+
+    function nearestValue(arr, target) {
+      return arr.reduce((best, cur) =>
+        Math.abs(cur - target) < Math.abs(best - target) ? cur : best
+      , arr[0]);
+    }
+
+    function drawOverlay(res) {
+      const svg = $("map-svg");
+      svg.innerHTML = "";
+      if (!state.map) return;
+      const w = state.map.width;
+      const h = state.map.height;
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      const strokeBase = Math.max(2, Math.round(Math.max(w, h) / 400));
+
+      // In static mode, show all available clickable sample UAV pins faintly
+      if (state.mode === "static" && state.staticBundle) {
+        for (const pt of state.staticBundle.sample_points) {
+          const isSelected = pt.id === state.staticPointId;
+          svg.appendChild(svgEl("circle", {
+            cx: pt.col, cy: pt.row,
+            r: isSelected ? strokeBase * 3.4 : strokeBase * 2.2,
+            fill: isSelected ? "none" : "rgba(229, 237, 248, 0.25)",
+            stroke: isSelected ? "#e5edf8" : "rgba(229, 237, 248, 0.7)",
+            "stroke-width": strokeBase * 0.9,
+          }));
+        }
+      }
+
+      // Search radius R circle around prior
+      if (res.prior_xy && res.search_radius_m) {
+        const p = utmToPixel(res.prior_xy[0], res.prior_xy[1]);
+        const rPx = metresToPx(res.search_radius_m);
+        svg.appendChild(svgEl("circle", {
+          cx: p.col, cy: p.row, r: rPx,
+          fill: "rgba(56, 189, 248, 0.06)",
+          stroke: "#38bdf8",
+          "stroke-width": strokeBase,
+          "stroke-dasharray": `${strokeBase * 4} ${strokeBase * 3}`,
+        }));
+      }
+
+      // Candidate tiles (draw rank 3..1 so rank 1 is on top)
+      const tiles = [...(res.top_k_tiles || [])].reverse();
+      for (const tile of tiles) {
+        const isTop1 = tile.rank === 1;
+        svg.appendChild(svgEl("rect", {
+          x: tile.col, y: tile.row, width: tile.size, height: tile.size,
+          fill: isTop1 ? "rgba(56, 189, 248, 0.12)" : "none",
+          stroke: isTop1 ? "#38bdf8" : "rgba(148, 163, 184, 0.55)",
+          "stroke-width": isTop1 ? strokeBase * 1.4 : strokeBase * 0.9,
+          "stroke-dasharray": isTop1 ? "" : `${strokeBase * 2} ${strokeBase * 2}`,
+        }));
+      }
+
+      // 90% uncertainty radius preview around predicted position
+      if (res.predicted_xy && res.error_radius_m) {
+        const pred = utmToPixel(res.predicted_xy[0], res.predicted_xy[1]);
+        const rPx = metresToPx(res.error_radius_m);
+        svg.appendChild(svgEl("circle", {
+          cx: pred.col, cy: pred.row, r: rPx,
+          fill: "rgba(245, 158, 11, 0.16)",
+          stroke: "#f59e0b",
+          "stroke-width": strokeBase,
+        }));
+      }
+
+      // Error line between GT and predicted
+      if (res.ground_truth_xy && res.predicted_xy) {
+        const gt = utmToPixel(res.ground_truth_xy[0], res.ground_truth_xy[1]);
+        const pred = utmToPixel(res.predicted_xy[0], res.predicted_xy[1]);
+        svg.appendChild(svgEl("line", {
+          x1: gt.col, y1: gt.row, x2: pred.col, y2: pred.row,
+          stroke: "#f43f5e",
+          "stroke-width": strokeBase * 1.2,
+          "stroke-dasharray": `${strokeBase * 2} ${strokeBase * 1.5}`,
+        }));
+      }
+
+      // Ground truth marker + heading arrow
+      if (res.ground_truth_xy) {
+        const gt = utmToPixel(res.ground_truth_xy[0], res.ground_truth_xy[1]);
+        const arrowLen = Math.max(24, Math.round(Math.max(w, h) / 28));
+        if (res.ground_truth_heading_deg !== null && res.ground_truth_heading_deg !== undefined) {
+          const rad = (res.ground_truth_heading_deg * Math.PI) / 180;
+          const x2 = gt.col + Math.sin(rad) * arrowLen;
+          const y2 = gt.row - Math.cos(rad) * arrowLen;
+          svg.appendChild(svgEl("line", {
+            x1: gt.col, y1: gt.row, x2, y2,
+            stroke: "#10b981", "stroke-width": strokeBase * 1.6, "stroke-linecap": "round",
+          }));
+        }
+        svg.appendChild(svgEl("circle", {
+          cx: gt.col, cy: gt.row, r: strokeBase * 2.6,
+          fill: "#10b981", stroke: "#052e16", "stroke-width": strokeBase,
+        }));
+      }
+
+      // Predicted marker
+      if (res.predicted_xy) {
+        const pred = utmToPixel(res.predicted_xy[0], res.predicted_xy[1]);
+        svg.appendChild(svgEl("circle", {
+          cx: pred.col, cy: pred.row, r: strokeBase * 2.4,
+          fill: "#f43f5e", stroke: "#4c0519", "stroke-width": strokeBase,
+        }));
+      }
+    }
+
+    function renderResult(res) {
+      const banner = $("status-banner");
+      banner.classList.remove("ok", "rejected", "busy");
+      if (res.status === "ok") {
+        banner.classList.add("ok");
+        $("status-text").textContent =
+          state.mode === "live"
+            ? "POSITION FIXED (LIVE PYTORCH)"
+            : "POSITION FIXED (PRECOMPUTED PYTORCH)";
+      } else {
+        banner.classList.add("rejected");
+        $("status-text").textContent = "NO RELIABLE POSITION FOUND";
+      }
+      $("status-latency").textContent = `${Number(res.elapsed_ms).toFixed(1)} ms`;
+
+      $("kpi-err").textContent = res.horizontal_error_m !== null ? `${res.horizontal_error_m.toFixed(1)} m` : "Rejected";
+      $("kpi-conf").textContent = res.confidence !== null ? res.confidence.toFixed(3) : "—";
+      $("kpi-rad").textContent = res.error_radius_m !== null ? `${res.error_radius_m.toFixed(1)} m` : "—";
+      $("kpi-alt").textContent = res.altitude_m !== null ? `${res.altitude_m.toFixed(1)} m` : "—";
+      const estH = res.heading_deg !== null ? `${Math.round(res.heading_deg)}°` : "—";
+      const gtH = res.ground_truth_heading_deg !== null ? `${Math.round(res.ground_truth_heading_deg)}°` : "—";
+      $("kpi-hdg").textContent = `${estH} / ${gtH}`;
+      $("kpi-utm").textContent = res.predicted_xy
+        ? `${res.predicted_xy[0].toFixed(1)}, ${res.predicted_xy[1].toFixed(1)}`
+        : "Rejected";
+
+      $("img-query").src = res.query;
+      $("img-aligned").src = res.north_aligned;
+
+      const grid = $("tiles-grid");
+      grid.innerHTML = "";
+      if (!res.top_k_tiles || res.top_k_tiles.length === 0) {
+        grid.innerHTML = `<p class="hint" style="grid-column:1/-1;">No candidate tiles within search radius.</p>`;
+      } else {
+        for (const tile of res.top_k_tiles) {
+          const card = document.createElement("div");
+          card.className = `thumb-card rank-${tile.rank}`;
+          card.innerHTML = `
+            <div class="thumb-meta">
+              <strong>#${tile.rank}</strong>
+              <span>sim ${tile.similarity.toFixed(3)}</span>
+            </div>
+            <img src="${tile.image_data_url}" alt="Candidate tile #${tile.rank}" />
+            <div class="thumb-meta">
+              <span>E ${tile.x.toFixed(0)}</span>
+              <span>N ${tile.y.toFixed(0)}</span>
+            </div>
+          `;
+          grid.appendChild(card);
+        }
+      }
+
+      if (res.ground_truth_xy) {
+        const gtPx = utmToPixel(res.ground_truth_xy[0], res.ground_truth_xy[1]);
+        state.lastPoint = { col: gtPx.col, row: gtPx.row };
+        state.lastHeading = res.ground_truth_heading_deg;
+      }
+      drawOverlay(res);
+    }
+
+    function renderStaticScenario() {
+      const b = state.staticBundle;
+      const desc = $("ctrl-desc").value;
+      const herr = nearestValue(b.options.heading_errors_deg, Number($("ctrl-heading-err").value));
+      $("ctrl-heading-err").value = String(herr);
+      $("val-heading-err").textContent = `${herr}°`;
+
+      const radRaw = $("ctrl-radius").value;
+      const radKey = radRaw ? radRaw : "full";
+      const key = `${state.staticPointId}|${desc}|${herr}|${radKey}`;
+      const raw = b.scenarios[key];
+      if (!raw) return;
+
+      const imgs = b.query_images[raw.query_key] || { query: "", north_aligned: "" };
+      const tiles = (raw.top_k_tiles || []).map((t) => ({
+        ...t,
+        image_data_url: b.tile_images[String(t.tile_index)] || "",
+      }));
+
+      const thresh = Number($("ctrl-thresh").value);
+      const rejected = raw.status !== "ok" || (raw.confidence !== null && raw.confidence < thresh);
+      const hydrated = {
+        ...raw,
+        query: imgs.query,
+        north_aligned: imgs.north_aligned,
+        top_k_tiles: tiles,
+        status: rejected ? "no reliable position found" : "ok",
+        predicted_xy: rejected ? null : raw.predicted_xy,
+        horizontal_error_m: rejected ? null : raw.horizontal_error_m,
+        error_radius_m: rejected ? null : raw.error_radius_m,
+        heading_deg: rejected ? null : raw.heading_deg,
+      };
+      renderResult(hydrated);
+    }
+
+    async function runLocalization(point, heading) {
+      if (state.mode === "static") {
+        if (point && state.staticBundle) {
+          let bestId = 0;
+          let bestDist = Infinity;
+          for (const pt of state.staticBundle.sample_points) {
+            const d = Math.hypot(pt.col - point.col, pt.row - point.row);
+            if (d < bestDist) {
+              bestDist = d;
+              bestId = pt.id;
+            }
+          }
+          state.staticPointId = bestId;
+        }
+        renderStaticScenario();
+        return;
+      }
+
+      if (state.busy) return;
+      state.busy = true;
+      $("btn-random").disabled = true;
+      $("btn-rerun").disabled = true;
+      const banner = $("status-banner");
+      banner.classList.remove("ok", "rejected");
+      banner.classList.add("busy");
+      $("status-text").textContent = "RUNNING PYTORCH INFERENCE...";
+
+      const radiusVal = $("ctrl-radius").value;
+      const body = {
+        map_col: point ? point.col : null,
+        map_row: point ? point.row : null,
+        heading_deg: heading !== undefined ? heading : null,
+        descriptor: $("ctrl-desc").value,
+        heading_error_deg: Number($("ctrl-heading-err").value),
+        search_radius_m: radiusVal ? Number(radiusVal) : null,
+        noise_sigma: Number($("ctrl-noise").value),
+        brightness_gain: Number($("ctrl-bright").value),
+        confidence_threshold: Number($("ctrl-thresh").value),
+        top_k: 3,
+      };
+
+      try {
+        const resp = await fetch("/api/localize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Localization request failed");
+        renderResult(data);
+      } catch (err) {
+        banner.classList.remove("busy");
+        banner.classList.add("rejected");
+        $("status-text").textContent = `ERROR: ${err.message}`;
+      } finally {
+        state.busy = false;
+        $("btn-random").disabled = false;
+        $("btn-rerun").disabled = false;
+      }
+    }
+
+    function renderArtifacts(artifacts) {
+      if (!artifacts || artifacts.length === 0) return;
+      const latest = artifacts[0];
+      $("artifacts-section").style.display = "block";
+      $("artifacts-meta").textContent = `${latest.experiment} · ${latest.dataset} (${latest.commit_hash})`;
+      const tbody = $("artifacts-tbody");
+      tbody.innerHTML = "";
+      for (const row of latest.metrics || []) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${row.condition}</td>
+          <td>${row.descriptor}</td>
+          <td>${(Number(row.r_at_1) * 100).toFixed(1)}%</td>
+          <td>${(Number(row.r_at_5) * 100).toFixed(1)}%</td>
+          <td>${row.num_queries}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function applyMapHeader(map, artifacts) {
+      state.map = map;
+      $("badge-map").textContent = map.name;
+      $("badge-crs").textContent = map.epsg ? `UTM EPSG:${map.epsg}` : "Local Metric";
+      $("badge-tiles").textContent = String(map.num_tiles);
+      $("badge-model").textContent = map.model_name;
+      $("map-img").src = map.image_data_url;
+
+      const descSel = $("ctrl-desc");
+      descSel.innerHTML = "";
+      for (const d of map.descriptors) {
+        const opt = document.createElement("option");
+        opt.value = d;
+        opt.textContent = d.toUpperCase();
+        descSel.appendChild(opt);
+      }
+      if (map.descriptors.includes("gem")) descSel.value = "gem";
+      renderArtifacts(artifacts);
+    }
+
+    async function init() {
+      // Try live local PyTorch API first; fall back to static Vercel demo_data.json.
+      try {
+        const resp = await fetch("/api/state");
+        if (resp.ok) {
+          const data = await resp.json();
+          state.mode = "live";
+          $("badge-mode").innerHTML = "Mode: <strong>Live PyTorch</strong>";
+          $("map-hint").textContent = "Click anywhere on the map to run live PyTorch localization";
+          applyMapHeader(data.map, data.artifacts);
+          await runLocalization(null, null);
+          return;
+        }
+      } catch (_err) {
+        // Fall through to static bundle
+      }
+
+      const resp = await fetch("./demo_data.json");
+      const bundle = await resp.json();
+      state.mode = "static";
+      state.staticBundle = bundle;
+      state.staticPointId = 0;
+
+      const badge = $("badge-mode");
+      badge.classList.add("mode-static");
+      badge.innerHTML = "Mode: <strong>Static Snapshot (Vercel)</strong>";
+      $("map-hint").textContent = "Click any sample pin on the map (or Next UAV Frame) to inspect precomputed DINOv2 results";
+      $("btn-random").textContent = "Next Sample UAV Frame";
+      $("btn-rerun").textContent = "Reset Controls";
+
+      // Configure radius options to match exported static bundle
+      const radSel = $("ctrl-radius");
+      radSel.innerHTML = "";
+      for (const r of bundle.options.search_radii_m) {
+        const opt = document.createElement("option");
+        opt.value = r === null ? "" : String(r);
+        opt.textContent = r === null ? "Full Map (No Prior)" : `${r} m`;
+        radSel.appendChild(opt);
+      }
+      // Configure heading error slider bounds to exported levels
+      const herrs = bundle.options.heading_errors_deg;
+      $("ctrl-heading-err").min = String(Math.min(...herrs));
+      $("ctrl-heading-err").max = String(Math.max(...herrs));
+      $("ctrl-heading-err").step = "10";
+
+      // Noise & brightness perturbations require live backend
+      $("ctrl-noise").disabled = true;
+      $("ctrl-bright").disabled = true;
+      $("field-noise").classList.add("disabled");
+      $("field-bright").classList.add("disabled");
+
+      applyMapHeader(bundle.map, bundle.artifacts);
+      renderStaticScenario();
+    }
+
+    $("map-stage").addEventListener("click", (ev) => {
+      if (!state.map) return;
+      const rect = $("map-img").getBoundingClientRect();
+      const col = ((ev.clientX - rect.left) / rect.width) * state.map.width;
+      const row = ((ev.clientY - rect.top) / rect.height) * state.map.height;
+      runLocalization({ col, row }, null);
+    });
+
+    $("btn-random").addEventListener("click", () => {
+      if (state.mode === "static" && state.staticBundle) {
+        state.staticPointId = (state.staticPointId + 1) % state.staticBundle.sample_points.length;
+        renderStaticScenario();
+      } else {
+        runLocalization(null, null);
+      }
+    });
+
+    $("btn-rerun").addEventListener("click", () => {
+      if (state.mode === "static") {
+        $("ctrl-heading-err").value = "0";
+        $("val-heading-err").textContent = "0°";
+        $("ctrl-radius").value = "";
+        $("ctrl-thresh").value = "0";
+        $("val-thresh").textContent = "0.00";
+        renderStaticScenario();
+      } else {
+        runLocalization(state.lastPoint, state.lastHeading);
+      }
+    });
+
+    $("ctrl-desc").addEventListener("change", () => {
+      if (state.mode === "static") renderStaticScenario();
+    });
+    $("ctrl-radius").addEventListener("change", () => {
+      if (state.mode === "static") renderStaticScenario();
+    });
+    $("ctrl-heading-err").addEventListener("input", (e) => {
+      $("val-heading-err").textContent = `${e.target.value}°`;
+      if (state.mode === "static") renderStaticScenario();
+    });
+    $("ctrl-noise").addEventListener("input", (e) => {
+      $("val-noise").textContent = e.target.value;
+    });
+    $("ctrl-bright").addEventListener("input", (e) => {
+      $("val-bright").textContent = `${Number(e.target.value).toFixed(2)}x`;
+    });
+    $("ctrl-thresh").addEventListener("input", (e) => {
+      $("val-thresh").textContent = Number(e.target.value).toFixed(2);
+      if (state.mode === "static") renderStaticScenario();
+    });
+
+    init();
+  </script>
+</body>
+</html>
