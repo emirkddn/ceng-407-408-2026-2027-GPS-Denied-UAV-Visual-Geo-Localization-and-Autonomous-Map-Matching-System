@@ -3,110 +3,229 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>UAV Visual Geo-Localization — GCS Viewer</title>
+  <title>GPS-Denied UAV Visual Geo-Localization — GCS Mission Viewer</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --card: #182235;
-      --border: #26334d;
-      --text: #e5edf8;
+      --bg: #060b16;
+      --bg-grad: radial-gradient(circle at 12% 0%, #10203d 0%, #060b16 52%);
+      --panel: rgba(13, 21, 38, 0.92);
+      --card: rgba(20, 31, 54, 0.85);
+      --card-solid: #141f36;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.4);
+      --text: #f1f5f9;
       --muted: #94a3b8;
+      --dim: #64748b;
       --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
       --red: #f43f5e;
+      --red-soft: rgba(244, 63, 94, 0.16);
       --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
       --amber: #f59e0b;
-      --accent: #2563eb;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --indigo: #6366f1;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
     }
+
     * { box-sizing: border-box; }
+    html, body { height: 100%; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: var(--sans);
+      background: var(--bg-grad);
+      background-attachment: fixed;
       color: var(--text);
-      line-height: 1.4;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
     }
+
+    /* ---------- Top Mission Header ---------- */
     header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(12px);
+      background: rgba(6, 11, 22, 0.86);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 22px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 20px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 16px;
-      letter-spacing: 0.2px;
+      gap: 12px;
     }
-    .dot-live {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 10px var(--green);
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--muted);
     }
     .badges {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      align-items: center;
+      gap: 7px;
     }
     .badge {
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11.5px;
       background: var(--card);
       border: 1px solid var(--border);
       color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
-    .badge strong { color: var(--text); }
-    .badge.scope { border-color: #334155; color: var(--cyan); }
-    .badge.mode-static { border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+    .badge strong { color: var(--text); font-weight: 600; }
+    .badge.scope {
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .badge.mode-live {
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.1);
+    }
+    .badge.mode-static {
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.1);
+    }
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
 
+    /* ---------- 5-Stage Coarse-to-Fine Ribbon ---------- */
+    .pipeline-strip {
+      max-width: 1580px;
+      margin: 14px auto 0;
+      padding: 0 22px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 980px) {
+      .pipeline-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .stage-pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stage-pill.active {
+      border-color: rgba(56, 189, 248, 0.42);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), rgba(13, 21, 38, 0.92));
+    }
+    .stage-pill.ready {
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .stage-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    .stage-pill.ready .stage-top { color: #6ee7b7; }
+    .stage-pill.planned .stage-top { color: var(--muted); }
+    .stage-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .stage-detail {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    /* ---------- Main Workspace Grid ---------- */
     main {
       display: grid;
-      grid-template-columns: minmax(420px, 1.45fr) minmax(360px, 1fr);
+      grid-template-columns: minmax(480px, 1.42fr) minmax(380px, 1fr);
       gap: 16px;
-      padding: 16px 20px 24px;
-      max-width: 1600px;
+      padding: 14px 22px 24px;
+      max-width: 1580px;
       margin: 0 auto;
+      align-items: start;
     }
-    @media (max-width: 1020px) {
+    @media (max-width: 1080px) {
       main { grid-template-columns: 1fr; }
     }
 
     .panel {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
+      border-radius: 14px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
-    .panel-title {
+    .section-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 13px;
-      font-weight: 600;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.7px;
       color: var(--muted);
     }
 
+    /* ---------- Tactical Map Viewport ---------- */
     .map-stage {
       position: relative;
       width: 100%;
-      border-radius: 8px;
+      border-radius: 10px;
       overflow: hidden;
-      border: 1px solid var(--border);
-      background: #060912;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: #030712;
       cursor: crosshair;
       user-select: none;
     }
@@ -115,26 +234,127 @@
       width: 100%;
       height: auto;
     }
-    .map-stage svg {
+    .map-stage svg.overlay {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       pointer-events: none;
     }
+
+    /* Floating Map HUD Chips */
+    .hud-tl, .hud-tr, .hud-bl {
+      position: absolute;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .hud-tl {
+      top: 12px;
+      left: 12px;
+      background: rgba(6, 11, 22, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 11.5px;
+    }
+    .hud-tl .loc-name { font-weight: 700; color: #f8fafc; font-size: 12.5px; }
+    .hud-tl .loc-meta { color: #cbd5e1; font-family: var(--mono); font-size: 10.5px; margin-top: 2px; }
+
+    .hud-tr {
+      top: 12px;
+      right: 12px;
+      background: rgba(6, 11, 22, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 50%;
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+    }
+
+    .hud-bl {
+      bottom: 12px;
+      left: 12px;
+      background: rgba(6, 11, 22, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 7px;
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: #e2e8f0;
+    }
+    .scale-track {
+      height: 5px;
+      border-left: 2px solid #f8fafc;
+      border-right: 2px solid #f8fafc;
+      border-bottom: 2px solid #f8fafc;
+      width: 80px;
+    }
+
+    /* Flight Playback & Fleet Summary */
+    .playback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .playback-bar button {
+      flex: 0 0 auto;
+      padding: 7px 12px;
+      font-size: 12.5px;
+    }
+    .wp-scrubber {
+      flex: 1 1 160px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .wp-scrubber input[type="range"] { flex: 1; }
+
+    .flight-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 640px) {
+      .flight-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .sum-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .sum-box .label { font-size: 10.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.4px; }
+    .sum-box .val { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-top: 2px; color: var(--text); }
+
     .legend {
       display: flex;
       flex-wrap: wrap;
       gap: 14px;
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--muted);
     }
     .legend-item { display: flex; align-items: center; gap: 6px; }
     .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
 
+    /* ---------- Status Banner ---------- */
     .status-banner {
-      padding: 10px 14px;
-      border-radius: 8px;
+      padding: 11px 14px;
+      border-radius: 10px;
       font-weight: 700;
       font-size: 13px;
       letter-spacing: 0.4px;
@@ -145,83 +365,158 @@
       border: 1px solid var(--border);
     }
     .status-banner.ok {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: rgba(16, 185, 129, 0.5);
+      background: var(--green-soft);
+      border-color: rgba(16, 185, 129, 0.55);
       color: #6ee7b7;
     }
     .status-banner.rejected {
-      background: rgba(244, 63, 94, 0.14);
-      border-color: rgba(244, 63, 94, 0.55);
+      background: var(--red-soft);
+      border-color: rgba(244, 63, 94, 0.6);
       color: #fda4af;
     }
     .status-banner.busy {
-      background: rgba(56, 189, 248, 0.12);
-      border-color: rgba(56, 189, 248, 0.45);
+      background: var(--cyan-soft);
+      border-color: rgba(56, 189, 248, 0.5);
       color: #7dd3fc;
     }
+    .status-pill-tag {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(6, 11, 22, 0.55);
+    }
 
-    .controls {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* ---------- Segmented Pill Controls ---------- */
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
       gap: 10px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
     }
-    .field {
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ctrl-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .seg-group {
+      display: inline-flex;
+      background: rgba(6, 11, 22, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 6px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--mono);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+    }
+
+    /* Confidence Meter & Rejection Slider */
+    .conf-block {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+    .conf-head {
+      display: flex;
+      justify-content: space-between;
       font-size: 12px;
       color: var(--muted);
     }
-    .field.disabled { opacity: 0.45; }
-    .field label {
-      display: flex;
-      justify-content: space-between;
-      font-weight: 600;
-    }
-    .field label span { color: var(--text); font-family: ui-monospace, monospace; }
-    select, input[type="range"] {
-      width: 100%;
-      accent-color: var(--cyan);
-    }
-    select {
-      background: var(--panel);
-      color: var(--text);
+    .conf-head strong { color: var(--text); font-family: var(--mono); }
+    .conf-meter {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(6, 11, 22, 0.85);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 8px;
-      font-size: 13px;
+      overflow: hidden;
     }
-
-    .btn-row {
+    .conf-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f43f5e 0%, #f59e0b 45%, #10b981 100%);
+      transition: width 0.2s ease;
+    }
+    .conf-needle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 6px #ffffff;
+      left: 0%;
+    }
+    .live-sliders {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+    .slider-field {
       display: flex;
-      gap: 8px;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11.5px;
+      color: var(--muted);
     }
+    .slider-field label { display: flex; justify-content: space-between; font-weight: 600; }
+    .slider-field label span { color: var(--text); font-family: var(--mono); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
     button {
-      flex: 1;
-      padding: 9px 12px;
+      padding: 8px 12px;
       border-radius: 8px;
       border: 1px solid transparent;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: transform 0.06s ease, opacity 0.15s ease;
+      transition: transform 0.06s ease, opacity 0.15s ease, background 0.15s ease;
     }
     button:active { transform: translateY(1px); }
-    button:disabled { opacity: 0.5; cursor: wait; }
+    button:disabled { opacity: 0.45; cursor: wait; }
     .btn-primary {
-      background: var(--accent);
+      background: linear-gradient(135deg, #0284c7, #2563eb);
       color: #ffffff;
     }
+    .btn-primary:hover { filter: brightness(1.08); }
     .btn-secondary {
-      background: var(--card);
+      background: rgba(30, 41, 59, 0.9);
       color: var(--text);
       border-color: var(--border);
     }
+    .btn-secondary:hover { border-color: var(--border-strong); }
 
+    /* ---------- Telemetry KPI Grid ---------- */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -230,21 +525,32 @@
     .kpi {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
+      border-radius: 9px;
+      padding: 9px 11px;
     }
-    .kpi .k { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .kpi .k { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
     .kpi .v {
       font-size: 15px;
       font-weight: 700;
-      font-family: ui-monospace, monospace;
+      font-family: var(--mono);
       margin-top: 2px;
     }
+    .kpi .v.good { color: #6ee7b7; }
+    .kpi .v.warn { color: #fcd34d; }
+    .kpi .v.bad { color: #fda4af; }
 
+    /* ---------- Query & Top-K Cards ---------- */
     .thumb-pair {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+    .pipe-arrow {
+      color: var(--cyan);
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
     }
     .thumb-triple {
       display: grid;
@@ -254,34 +560,49 @@
     .thumb-card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 9px;
       padding: 8px;
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
-    .thumb-card.rank-1 { border-color: rgba(56, 189, 248, 0.75); }
+    .thumb-card.rank-1 {
+      border-color: rgba(56, 189, 248, 0.8);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.14);
+    }
     .thumb-card img {
       width: 100%;
       aspect-ratio: 1 / 1;
       object-fit: cover;
-      border-radius: 5px;
-      background: #060912;
+      border-radius: 6px;
+      background: #030712;
+      border: 1px solid rgba(148, 163, 184, 0.14);
     }
     .thumb-meta {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-size: 11px;
       color: var(--muted);
-      font-family: ui-monospace, monospace;
+      font-family: var(--mono);
     }
     .thumb-meta strong { color: var(--text); }
+    .sim-bar {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(6, 11, 22, 0.8);
+      overflow: hidden;
+    }
+    .sim-bar > div {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #10b981);
+    }
 
     table {
       width: 100%;
       border-collapse: collapse;
       font-size: 12px;
-      font-family: ui-monospace, monospace;
+      font-family: var(--mono);
     }
     th, td {
       padding: 6px 8px;
@@ -289,44 +610,140 @@
       text-align: left;
     }
     th { color: var(--muted); font-weight: 600; }
+
+    footer {
+      max-width: 1580px;
+      margin: 0 auto 24px;
+      padding: 12px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--dim);
+      border-top: 1px solid var(--border);
+    }
+    footer strong { color: var(--muted); }
     .hint { font-size: 12px; color: var(--muted); margin: 0; }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <span class="dot-live"></span>
-      <span>UAV Visual Geo-Localization &mdash; GCS Viewer</span>
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 19 21 12 17 5 21 12 2"></polygon>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">
+          <span>UAV Visual Geo-Localization &mdash; GCS Viewer</span>
+        </div>
+        <div class="brand-sub">CENG 407/408 &middot; GNSS-Denied Autonomous Map Matching System &middot; Çankaya University</div>
+      </div>
     </div>
     <div class="badges">
       <span class="badge">Map: <strong id="badge-map">loading...</strong></span>
       <span class="badge">CRS: <strong id="badge-crs">&mdash;</strong></span>
       <span class="badge">Tiles: <strong id="badge-tiles">&mdash;</strong></span>
       <span class="badge">Model: <strong id="badge-model">&mdash;</strong></span>
-      <span class="badge" id="badge-mode">Mode: <strong>detecting...</strong></span>
+      <span class="badge" id="badge-mode"><span class="pulse-dot"></span><strong>detecting...</strong></span>
       <span class="badge scope">Visualization Only &middot; No Flight Control</span>
     </div>
   </header>
 
+  <section class="pipeline-strip" aria-label="Coarse-to-Fine Pipeline Stages">
+    <div class="stage-pill ready">
+      <div class="stage-top"><span>Stage 1</span><span>Active</span></div>
+      <div class="stage-name">UTM Map Tiling</div>
+      <div class="stage-detail" id="pipe-s1">50% overlap &middot; metric grid</div>
+    </div>
+    <div class="stage-pill active">
+      <div class="stage-top"><span>Stage 2</span><span>Live Demo</span></div>
+      <div class="stage-name">DINOv2 Retrieval + R</div>
+      <div class="stage-detail" id="pipe-s2">GeM / CLS &middot; cosine top-k</div>
+    </div>
+    <div class="stage-pill">
+      <div class="stage-top"><span>Stage 3</span><span>WP3</span></div>
+      <div class="stage-name">LightGlue + RANSAC</div>
+      <div class="stage-detail">Geometric inlier re-ranking</div>
+    </div>
+    <div class="stage-pill ready">
+      <div class="stage-top"><span>Stage 4</span><span>Merged</span></div>
+      <div class="stage-name">RoMa 4-DoF Pose</div>
+      <div class="stage-detail">Similarity RANSAC (x,y,ψ,h)</div>
+    </div>
+    <div class="stage-pill active">
+      <div class="stage-top"><span>Stage 5</span><span>Preview</span></div>
+      <div class="stage-name">Confidence &amp; 90% Bound</div>
+      <div class="stage-detail" id="pipe-s5">Selective rejection + radius</div>
+    </div>
+  </section>
+
   <main>
     <section class="panel">
-      <div class="panel-title">
-        <span>Reference Map Overlay</span>
-        <span id="map-hint">Click anywhere on the map to run localization</span>
+      <div class="section-head">
+        <span>Tactical Satellite Reference Map</span>
+        <span id="map-hint">Click any waypoint on the satellite map or press Play Flight</span>
       </div>
+
       <div class="map-stage" id="map-stage">
-        <img id="map-img" alt="Reference satellite/synthetic map" />
-        <svg id="map-svg"></svg>
+        <img id="map-img" alt="Reference satellite/orthophoto map" />
+        <svg class="overlay" id="map-svg"></svg>
+
+        <div class="hud-tl">
+          <div class="loc-name" id="hud-loc">Loading map...</div>
+          <div class="loc-meta" id="hud-meta">&mdash;</div>
+        </div>
+
+        <div class="hud-tr" aria-label="UAV Heading Compass">
+          <svg width="64" height="64" viewBox="0 0 64 64" id="compass-svg">
+            <circle cx="32" cy="32" r="28" fill="none" stroke="rgba(148,163,184,0.35)" stroke-width="1.5" />
+            <text x="32" y="13" text-anchor="middle" fill="#38bdf8" font-size="9" font-weight="700" font-family="monospace">N</text>
+            <text x="53" y="35" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">E</text>
+            <text x="32" y="57" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">S</text>
+            <text x="11" y="35" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">W</text>
+            <g id="compass-needle" transform="rotate(0 32 32)">
+              <polygon points="32,16 36,34 32,30 28,34" fill="#10b981" />
+              <line x1="32" y1="30" x2="32" y2="44" stroke="rgba(148,163,184,0.6)" stroke-width="1.5" />
+            </g>
+            <circle cx="32" cy="32" r="2.5" fill="#f8fafc" />
+          </svg>
+        </div>
+
+        <div class="hud-bl">
+          <span id="scale-label">100 m</span>
+          <div class="scale-track" id="scale-bar"></div>
+        </div>
       </div>
+
+      <div class="playback-bar" id="playback-bar">
+        <button id="btn-play" class="btn-primary">&#9654; Play Flight</button>
+        <button id="btn-prev" class="btn-secondary">&lsaquo; Prev</button>
+        <button id="btn-next" class="btn-secondary">Next &rsaquo;</button>
+        <div class="wp-scrubber">
+          <span id="wp-counter">WP 1 / 8</span>
+          <input id="ctrl-wp" type="range" min="0" max="7" step="1" value="0" />
+        </div>
+      </div>
+
+      <div class="flight-summary" id="flight-summary">
+        <div class="sum-box"><div class="label">Flight Mean Error</div><div class="val" id="sum-mean-err">&mdash;</div></div>
+        <div class="sum-box"><div class="label">Flight R@1 (&le;FP/2)</div><div class="val" id="sum-r1">&mdash;</div></div>
+        <div class="sum-box"><div class="label">Coverage Rate</div><div class="val" id="sum-cov">&mdash;</div></div>
+        <div class="sum-box"><div class="label">Accepted Mean Err</div><div class="val" id="sum-acc-err">&mdash;</div></div>
+      </div>
+
       <div class="legend">
-        <span class="legend-item"><span class="swatch" style="background:#10b981;border-radius:50%"></span>Ground Truth + Heading</span>
-        <span class="legend-item"><span class="swatch" style="background:#f43f5e;border-radius:50%"></span>Estimated Position</span>
+        <span class="legend-item"><span class="swatch" style="background:#10b981;border-radius:50%"></span>Ground Truth + Flight Path</span>
+        <span class="legend-item"><span class="swatch" style="background:#f43f5e;border-radius:50%"></span>GCS Estimated Fix</span>
         <span class="legend-item"><span class="swatch" style="background:rgba(245,158,11,0.35);border:1px solid #f59e0b;border-radius:50%"></span>90% Uncertainty Preview</span>
         <span class="legend-item"><span class="swatch" style="background:transparent;border:2px dashed #38bdf8;border-radius:50%"></span>Search Radius R</span>
-        <span class="legend-item"><span class="swatch" style="background:transparent;border:2px solid #38bdf8"></span>Top-1 Tile</span>
+        <span class="legend-item"><span class="swatch" style="background:transparent;border:2px solid #38bdf8"></span>Top-1 Satellite Tile</span>
       </div>
-      <div id="artifacts-section" style="display:none; margin-top:6px;">
-        <div class="panel-title" style="margin-bottom:6px;">
+
+      <div id="artifacts-section" style="display:none; margin-top:4px;">
+        <div class="section-head" style="margin-bottom:6px;">
           <span>Saved Experiment Artifacts</span>
           <span id="artifacts-meta"></span>
         </div>
@@ -343,84 +760,103 @@
 
     <section class="panel">
       <div id="status-banner" class="status-banner">
-        <span id="status-text">READY &mdash; SELECT OR GENERATE A UAV FRAME</span>
-        <span id="status-latency">&mdash;</span>
+        <span id="status-text">INITIALIZING GCS VIEWER...</span>
+        <span class="status-pill-tag" id="status-latency">&mdash;</span>
       </div>
 
-      <div class="btn-row">
-        <button id="btn-random" class="btn-primary">Random UAV Frame</button>
-        <button id="btn-rerun" class="btn-secondary">Re-run Point</button>
-      </div>
+      <div class="controls-stack">
+        <div class="ctrl-row">
+          <span class="ctrl-label">DINOv2 Descriptor</span>
+          <div class="seg-group" id="seg-desc"></div>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Search Radius R</span>
+          <div class="seg-group" id="seg-radius"></div>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Telemetry Heading Error</span>
+          <div class="seg-group" id="seg-herr"></div>
+        </div>
 
-      <div class="controls">
-        <div class="field">
-          <label for="ctrl-desc">Descriptor</label>
-          <select id="ctrl-desc"></select>
+        <div class="conf-block">
+          <div class="conf-head">
+            <span>Confidence vs. Reject Threshold</span>
+            <span>Score <strong id="conf-score-inline">&mdash;</strong> &nbsp;|&nbsp; Threshold <strong id="val-thresh">0.00</strong></span>
+          </div>
+          <div class="conf-meter">
+            <div class="conf-fill" id="conf-fill"></div>
+            <div class="conf-needle" id="conf-needle"></div>
+          </div>
+          <input id="ctrl-thresh" type="range" min="0.0" max="0.95" step="0.02" value="0.0" />
         </div>
-        <div class="field">
-          <label for="ctrl-radius">Search Radius R</label>
-          <select id="ctrl-radius">
-            <option value="">Full Map (No Prior)</option>
-            <option value="500">500 m</option>
-            <option value="250">250 m</option>
-            <option value="100">100 m</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="ctrl-heading-err">Heading Error <span id="val-heading-err">0&deg;</span></label>
-          <input id="ctrl-heading-err" type="range" min="0" max="45" step="5" value="0" />
-        </div>
-        <div class="field" id="field-noise">
-          <label for="ctrl-noise">Image Noise (&sigma;) <span id="val-noise">0</span></label>
-          <input id="ctrl-noise" type="range" min="0" max="25" step="1" value="0" />
-        </div>
-        <div class="field" id="field-bright">
-          <label for="ctrl-bright">Brightness <span id="val-bright">1.00x</span></label>
-          <input id="ctrl-bright" type="range" min="0.7" max="1.3" step="0.05" value="1.0" />
-        </div>
-        <div class="field">
-          <label for="ctrl-thresh">Reject Threshold <span id="val-thresh">0.00</span></label>
-          <input id="ctrl-thresh" type="range" min="0.0" max="0.95" step="0.05" value="0.0" />
+
+        <div class="live-sliders" id="live-sliders" style="display:none;">
+          <div class="slider-field">
+            <label for="ctrl-noise">Image Noise (&sigma;) <span id="val-noise">0</span></label>
+            <input id="ctrl-noise" type="range" min="0" max="25" step="1" value="0" />
+          </div>
+          <div class="slider-field">
+            <label for="ctrl-bright">Brightness <span id="val-bright">1.00x</span></label>
+            <input id="ctrl-bright" type="range" min="0.7" max="1.3" step="0.05" value="1.0" />
+          </div>
         </div>
       </div>
 
       <div class="kpi-grid">
         <div class="kpi"><div class="k">Horiz. Error</div><div class="v" id="kpi-err">&mdash;</div></div>
         <div class="kpi"><div class="k">Confidence</div><div class="v" id="kpi-conf">&mdash;</div></div>
-        <div class="kpi"><div class="k">Error Radius</div><div class="v" id="kpi-rad">&mdash;</div></div>
-        <div class="kpi"><div class="k">Altitude</div><div class="v" id="kpi-alt">&mdash;</div></div>
+        <div class="kpi"><div class="k">90% Radius</div><div class="v" id="kpi-rad">&mdash;</div></div>
+        <div class="kpi"><div class="k">Altitude AGL</div><div class="v" id="kpi-alt">&mdash;</div></div>
         <div class="kpi"><div class="k">Heading (Est/GT)</div><div class="v" id="kpi-hdg">&mdash;</div></div>
-        <div class="kpi"><div class="k">Pred UTM (E, N)</div><div class="v" id="kpi-utm" style="font-size:12px;">&mdash;</div></div>
+        <div class="kpi"><div class="k">UTM (E, N)</div><div class="v" id="kpi-utm" style="font-size:11.5px;">&mdash;</div></div>
       </div>
 
-      <div class="panel-title"><span>Query Frame Pre-Processing</span></div>
+      <div class="section-head"><span>Stage 2 &middot; Nadir Frame Pre-Processing</span></div>
       <div class="thumb-pair">
         <div class="thumb-card">
-          <div class="thumb-meta"><strong>Raw UAV Frame</strong><span>Nadir RGB</span></div>
-          <img id="img-query" alt="Raw UAV frame" />
+          <div class="thumb-meta"><strong>Raw UAV Frame</strong><span id="meta-raw-hdg">Nadir RGB</span></div>
+          <img id="img-query" alt="Raw UAV nadir frame" />
         </div>
+        <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
         <div class="thumb-card">
-          <div class="thumb-meta"><strong>North-Aligned</strong><span>Telemetry Rotated</span></div>
-          <img id="img-aligned" alt="North-aligned query frame" />
+          <div class="thumb-meta"><strong>North-Aligned</strong><span id="meta-err-hdg">Telemetry</span></div>
+          <img id="img-aligned" alt="North-aligned UAV frame" />
         </div>
       </div>
 
-      <div class="panel-title"><span>Top-K Retrieved Map Tiles</span></div>
+      <div class="section-head">
+        <span>Top-K Retrieved Satellite Tiles</span>
+        <span id="top-k-subtitle">Ranked by cosine similarity</span>
+      </div>
       <div class="thumb-triple" id="tiles-grid">
-        <p class="hint" style="grid-column:1/-1;">Run a query to inspect Top-3 candidate tiles.</p>
+        <p class="hint" style="grid-column:1/-1;">Loading retrieved tiles...</p>
       </div>
     </section>
   </main>
+
+  <footer>
+    <div>
+      <strong>CENG 407/408 Senior Project</strong> &middot; Ali Burak Karalı, Ediz Taha Aslan, Emir Kaan Ertuğrul, Gönenç Narin, Yasin Vardar
+    </div>
+    <div>
+      Pre-trained DINOv2 (no intensive training) &middot; Ground Control Station Processing &middot; Imagery &copy; Esri World Imagery
+    </div>
+  </footer>
 
   <script>
     const state = {
       mode: "live", // "live" | "static"
       map: null,
       staticBundle: null,
-      staticPointId: 0,
+      wpIndex: 0,
+      descriptor: "gem",
+      searchRadius: "", // "" = full map, or string number
+      headingError: 0,
+      rejectThresh: 0.0,
       lastPoint: null,
       lastHeading: null,
       busy: false,
+      playTimer: null,
     };
 
     const $ = (id) => document.getElementById(id);
@@ -442,10 +878,97 @@
       return el;
     }
 
-    function nearestValue(arr, target) {
-      return arr.reduce((best, cur) =>
-        Math.abs(cur - target) < Math.abs(best - target) ? cur : best
-      , arr[0]);
+    function buildSegmented(containerId, items, activeValue, onSelect) {
+      const el = $(containerId);
+      el.innerHTML = "";
+      for (const item of items) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "seg-btn" + (String(item.value) === String(activeValue) ? " active" : "");
+        btn.textContent = item.label;
+        btn.addEventListener("click", () => {
+          for (const child of el.children) child.classList.remove("active");
+          btn.classList.add("active");
+          onSelect(item.value);
+        });
+        el.appendChild(btn);
+      }
+    }
+
+    function updateScaleBar() {
+      if (!state.map) return;
+      const imgEl = $("map-img");
+      const renderedW = imgEl.clientWidth || 640;
+      const pxPerMapPx = renderedW / state.map.width;
+      const mPerPx = Math.abs(state.map.transform[0]);
+      const targetM = 100;
+      const barPx = Math.max(36, Math.min(180, Math.round((targetM / mPerPx) * pxPerMapPx)));
+      $("scale-bar").style.width = `${barPx}px`;
+      $("scale-label").textContent = `${targetM} m`;
+    }
+
+    function hydrateStaticScenario(wpIdx) {
+      const b = state.staticBundle;
+      const radKey = state.searchRadius ? state.searchRadius : "full";
+      const key = `${wpIdx}|${state.descriptor}|${state.headingError}|${radKey}`;
+      const raw = b.scenarios[key];
+      if (!raw) return null;
+
+      const imgs = b.query_images[raw.query_key] || { query: "", north_aligned: "" };
+      const tiles = (raw.top_k_tiles || []).map((t) => ({
+        ...t,
+        image_data_url: b.tile_images[String(t.tile_index)] || "",
+      }));
+
+      const rejected = raw.status !== "ok" || (raw.confidence !== null && raw.confidence < state.rejectThresh);
+      return {
+        ...raw,
+        query: imgs.query,
+        north_aligned: imgs.north_aligned,
+        top_k_tiles: tiles,
+        status: rejected ? "no reliable position found" : "ok",
+        predicted_xy: rejected ? null : raw.predicted_xy,
+        horizontal_error_m: rejected ? null : raw.horizontal_error_m,
+        error_radius_m: rejected ? null : raw.error_radius_m,
+        heading_deg: rejected ? null : raw.heading_deg,
+      };
+    }
+
+    function updateFlightSummary() {
+      if (state.mode !== "static" || !state.staticBundle) {
+        $("flight-summary").style.display = "none";
+        return;
+      }
+      $("flight-summary").style.display = "grid";
+      const pts = state.staticBundle.sample_points;
+      const fpHalf = state.map.footprint_m / 2;
+      let totalErr = 0;
+      let totalCount = 0;
+      let hitCount = 0;
+      let accCount = 0;
+      let accErr = 0;
+
+      for (let i = 0; i < pts.length; i++) {
+        const sc = hydrateStaticScenario(i);
+        if (!sc) continue;
+        // Raw unrejected error for overall retrieval stats
+        const radKey = state.searchRadius ? state.searchRadius : "full";
+        const raw = state.staticBundle.scenarios[`${i}|${state.descriptor}|${state.headingError}|${radKey}`];
+        if (raw && raw.horizontal_error_m !== null) {
+          totalErr += raw.horizontal_error_m;
+          totalCount += 1;
+          if (raw.horizontal_error_m <= fpHalf) hitCount += 1;
+        }
+        if (sc.status === "ok" && sc.horizontal_error_m !== null) {
+          accCount += 1;
+          accErr += sc.horizontal_error_m;
+        }
+      }
+
+      $("sum-mean-err").textContent = totalCount ? `${(totalErr / totalCount).toFixed(1)} m` : "—";
+      $("sum-r1").textContent = totalCount ? `${Math.round((hitCount / totalCount) * 100)}% (${hitCount}/${totalCount})` : "—";
+      $("sum-cov").textContent = pts.length ? `${Math.round((accCount / pts.length) * 100)}% (${accCount}/${pts.length})` : "—";
+      $("sum-acc-err").textContent = accCount ? `${(accErr / accCount).toFixed(1)} m` : "All rejected";
     }
 
     function drawOverlay(res) {
@@ -455,19 +978,62 @@
       const w = state.map.width;
       const h = state.map.height;
       svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-      const strokeBase = Math.max(2, Math.round(Math.max(w, h) / 400));
+      const s = Math.max(2, Math.round(Math.max(w, h) / 420));
 
-      // In static mode, show all available clickable sample UAV pins faintly
+      // Draw full UAV flight trajectory & estimated GCS track in static mode
       if (state.mode === "static" && state.staticBundle) {
-        for (const pt of state.staticBundle.sample_points) {
-          const isSelected = pt.id === state.staticPointId;
+        const pts = state.staticBundle.sample_points;
+        const gtPath = pts.map((p) => `${p.col},${p.row}`).join(" ");
+        svg.appendChild(svgEl("polyline", {
+          points: gtPath,
+          fill: "none",
+          stroke: "rgba(16, 185, 129, 0.75)",
+          "stroke-width": s * 1.4,
+          "stroke-dasharray": `${s * 3.5} ${s * 2.5}`,
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        }));
+
+        // Estimated track up to current waypoint
+        const estCoords = [];
+        for (let i = 0; i <= state.wpIndex; i++) {
+          const sc = hydrateStaticScenario(i);
+          if (sc && sc.predicted_xy) {
+            const p = utmToPixel(sc.predicted_xy[0], sc.predicted_xy[1]);
+            estCoords.push(`${p.col},${p.row}`);
+          }
+        }
+        if (estCoords.length >= 2) {
+          svg.appendChild(svgEl("polyline", {
+            points: estCoords.join(" "),
+            fill: "none",
+            stroke: "rgba(244, 63, 94, 0.8)",
+            "stroke-width": s * 1.3,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+          }));
+        }
+
+        // Numbered waypoint markers
+        for (const pt of pts) {
+          const isCur = pt.id === state.wpIndex;
           svg.appendChild(svgEl("circle", {
             cx: pt.col, cy: pt.row,
-            r: isSelected ? strokeBase * 3.4 : strokeBase * 2.2,
-            fill: isSelected ? "none" : "rgba(229, 237, 248, 0.25)",
-            stroke: isSelected ? "#e5edf8" : "rgba(229, 237, 248, 0.7)",
-            "stroke-width": strokeBase * 0.9,
+            r: isCur ? s * 4.4 : s * 3.2,
+            fill: isCur ? "rgba(16, 185, 129, 0.25)" : "rgba(6, 11, 22, 0.72)",
+            stroke: isCur ? "#10b981" : "rgba(241, 245, 249, 0.78)",
+            "stroke-width": isCur ? s * 1.2 : s * 0.85,
           }));
+          const label = svgEl("text", {
+            x: pt.col, y: pt.row + s * 1.2,
+            "text-anchor": "middle",
+            fill: "#f8fafc",
+            "font-size": s * 3.3,
+            "font-weight": "700",
+            "font-family": "monospace",
+          });
+          label.textContent = String(pt.id + 1);
+          svg.appendChild(label);
         }
       }
 
@@ -477,75 +1043,75 @@
         const rPx = metresToPx(res.search_radius_m);
         svg.appendChild(svgEl("circle", {
           cx: p.col, cy: p.row, r: rPx,
-          fill: "rgba(56, 189, 248, 0.06)",
+          fill: "rgba(56, 189, 248, 0.08)",
           stroke: "#38bdf8",
-          "stroke-width": strokeBase,
-          "stroke-dasharray": `${strokeBase * 4} ${strokeBase * 3}`,
+          "stroke-width": s * 1.2,
+          "stroke-dasharray": `${s * 4} ${s * 3}`,
         }));
       }
 
-      // Candidate tiles (draw rank 3..1 so rank 1 is on top)
+      // Candidate satellite tiles (rank 3..1 so rank 1 sits on top)
       const tiles = [...(res.top_k_tiles || [])].reverse();
       for (const tile of tiles) {
         const isTop1 = tile.rank === 1;
         svg.appendChild(svgEl("rect", {
           x: tile.col, y: tile.row, width: tile.size, height: tile.size,
-          fill: isTop1 ? "rgba(56, 189, 248, 0.12)" : "none",
-          stroke: isTop1 ? "#38bdf8" : "rgba(148, 163, 184, 0.55)",
-          "stroke-width": isTop1 ? strokeBase * 1.4 : strokeBase * 0.9,
-          "stroke-dasharray": isTop1 ? "" : `${strokeBase * 2} ${strokeBase * 2}`,
+          fill: isTop1 ? "rgba(56, 189, 248, 0.14)" : "none",
+          stroke: isTop1 ? "#38bdf8" : "rgba(226, 232, 240, 0.45)",
+          "stroke-width": isTop1 ? s * 1.6 : s * 0.9,
+          "stroke-dasharray": isTop1 ? "" : `${s * 2.2} ${s * 2}`,
         }));
       }
 
-      // 90% uncertainty radius preview around predicted position
+      // 90% uncertainty circle preview around predicted position
       if (res.predicted_xy && res.error_radius_m) {
         const pred = utmToPixel(res.predicted_xy[0], res.predicted_xy[1]);
         const rPx = metresToPx(res.error_radius_m);
         svg.appendChild(svgEl("circle", {
           cx: pred.col, cy: pred.row, r: rPx,
-          fill: "rgba(245, 158, 11, 0.16)",
+          fill: "rgba(245, 158, 11, 0.17)",
           stroke: "#f59e0b",
-          "stroke-width": strokeBase,
+          "stroke-width": s * 1.2,
         }));
       }
 
-      // Error line between GT and predicted
+      // Error vector line between ground truth and predicted fix
       if (res.ground_truth_xy && res.predicted_xy) {
         const gt = utmToPixel(res.ground_truth_xy[0], res.ground_truth_xy[1]);
         const pred = utmToPixel(res.predicted_xy[0], res.predicted_xy[1]);
         svg.appendChild(svgEl("line", {
           x1: gt.col, y1: gt.row, x2: pred.col, y2: pred.row,
           stroke: "#f43f5e",
-          "stroke-width": strokeBase * 1.2,
-          "stroke-dasharray": `${strokeBase * 2} ${strokeBase * 1.5}`,
+          "stroke-width": s * 1.4,
+          "stroke-dasharray": `${s * 2.2} ${s * 1.6}`,
         }));
       }
 
-      // Ground truth marker + heading arrow
+      // Ground truth heading arrow + beacon
       if (res.ground_truth_xy) {
         const gt = utmToPixel(res.ground_truth_xy[0], res.ground_truth_xy[1]);
-        const arrowLen = Math.max(24, Math.round(Math.max(w, h) / 28));
+        const arrowLen = Math.max(30, Math.round(Math.max(w, h) / 22));
         if (res.ground_truth_heading_deg !== null && res.ground_truth_heading_deg !== undefined) {
           const rad = (res.ground_truth_heading_deg * Math.PI) / 180;
           const x2 = gt.col + Math.sin(rad) * arrowLen;
           const y2 = gt.row - Math.cos(rad) * arrowLen;
           svg.appendChild(svgEl("line", {
             x1: gt.col, y1: gt.row, x2, y2,
-            stroke: "#10b981", "stroke-width": strokeBase * 1.6, "stroke-linecap": "round",
+            stroke: "#10b981", "stroke-width": s * 1.8, "stroke-linecap": "round",
           }));
         }
         svg.appendChild(svgEl("circle", {
-          cx: gt.col, cy: gt.row, r: strokeBase * 2.6,
-          fill: "#10b981", stroke: "#052e16", "stroke-width": strokeBase,
+          cx: gt.col, cy: gt.row, r: s * 2.6,
+          fill: "#10b981", stroke: "#052e16", "stroke-width": s,
         }));
       }
 
-      // Predicted marker
+      // Predicted fix marker
       if (res.predicted_xy) {
         const pred = utmToPixel(res.predicted_xy[0], res.predicted_xy[1]);
         svg.appendChild(svgEl("circle", {
-          cx: pred.col, cy: pred.row, r: strokeBase * 2.4,
-          fill: "#f43f5e", stroke: "#4c0519", "stroke-width": strokeBase,
+          cx: pred.col, cy: pred.row, r: s * 2.6,
+          fill: "#f43f5e", stroke: "#4c0519", "stroke-width": s,
         }));
       }
     }
@@ -557,34 +1123,65 @@
         banner.classList.add("ok");
         $("status-text").textContent =
           state.mode === "live"
-            ? "POSITION FIXED (LIVE PYTORCH)"
-            : "POSITION FIXED (PRECOMPUTED PYTORCH)";
+            ? "POSITION FIXED · LIVE PYTORCH DINOV2"
+            : "POSITION FIXED · PRECOMPUTED PYTORCH DINOV2";
       } else {
         banner.classList.add("rejected");
         $("status-text").textContent = "NO RELIABLE POSITION FOUND";
       }
       $("status-latency").textContent = `${Number(res.elapsed_ms).toFixed(1)} ms`;
 
-      $("kpi-err").textContent = res.horizontal_error_m !== null ? `${res.horizontal_error_m.toFixed(1)} m` : "Rejected";
-      $("kpi-conf").textContent = res.confidence !== null ? res.confidence.toFixed(3) : "—";
+      // Update compass needle
+      const compHeading = res.ground_truth_heading_deg ?? res.heading_deg ?? 0;
+      $("compass-needle").setAttribute("transform", `rotate(${compHeading.toFixed(1)} 32 32)`);
+
+      // Confidence visual bar
+      const conf = res.confidence !== null ? Number(res.confidence) : 0;
+      $("conf-score-inline").textContent = res.confidence !== null ? conf.toFixed(3) : "—";
+      $("conf-fill").style.width = `${Math.max(0, Math.min(100, conf * 100))}%`;
+      $("conf-needle").style.left = `${Math.max(0, Math.min(100, state.rejectThresh * 100))}%`;
+
+      // KPI cards with semantic color coding
+      const errEl = $("kpi-err");
+      errEl.className = "v";
+      if (res.horizontal_error_m !== null) {
+        errEl.textContent = `${res.horizontal_error_m.toFixed(1)} m`;
+        if (res.horizontal_error_m <= 25) errEl.classList.add("good");
+        else if (res.horizontal_error_m <= 60) errEl.classList.add("warn");
+        else errEl.classList.add("bad");
+      } else {
+        errEl.textContent = "Rejected";
+        errEl.classList.add("bad");
+      }
+
+      $("kpi-conf").textContent = res.confidence !== null ? conf.toFixed(3) : "—";
       $("kpi-rad").textContent = res.error_radius_m !== null ? `${res.error_radius_m.toFixed(1)} m` : "—";
       $("kpi-alt").textContent = res.altitude_m !== null ? `${res.altitude_m.toFixed(1)} m` : "—";
       const estH = res.heading_deg !== null ? `${Math.round(res.heading_deg)}°` : "—";
       const gtH = res.ground_truth_heading_deg !== null ? `${Math.round(res.ground_truth_heading_deg)}°` : "—";
       $("kpi-hdg").textContent = `${estH} / ${gtH}`;
       $("kpi-utm").textContent = res.predicted_xy
-        ? `${res.predicted_xy[0].toFixed(1)}, ${res.predicted_xy[1].toFixed(1)}`
+        ? `${res.predicted_xy[0].toFixed(0)}, ${res.predicted_xy[1].toFixed(0)}`
         : "Rejected";
 
+      $("meta-raw-hdg").textContent = `GT ${gtH}`;
+      $("meta-err-hdg").textContent = `Err ${state.headingError}°`;
       $("img-query").src = res.query;
       $("img-aligned").src = res.north_aligned;
+
+      // Pipeline ribbon live detail updates
+      $("pipe-s2").textContent = `${state.descriptor.toUpperCase()} · R=${state.searchRadius ? state.searchRadius + "m" : "Full"} · Δψ=${state.headingError}°`;
+      $("pipe-s5").textContent = res.status === "ok"
+        ? `Conf ${conf.toFixed(2)} · 90% r=${res.error_radius_m.toFixed(0)}m`
+        : `Rejected (< ${state.rejectThresh.toFixed(2)})`;
 
       const grid = $("tiles-grid");
       grid.innerHTML = "";
       if (!res.top_k_tiles || res.top_k_tiles.length === 0) {
-        grid.innerHTML = `<p class="hint" style="grid-column:1/-1;">No candidate tiles within search radius.</p>`;
+        grid.innerHTML = `<p class="hint" style="grid-column:1/-1;">No candidate tiles inside search radius R.</p>`;
       } else {
         for (const tile of res.top_k_tiles) {
+          const pct = Math.max(0, Math.min(100, tile.similarity * 100));
           const card = document.createElement("div");
           card.className = `thumb-card rank-${tile.rank}`;
           card.innerHTML = `
@@ -592,7 +1189,8 @@
               <strong>#${tile.rank}</strong>
               <span>sim ${tile.similarity.toFixed(3)}</span>
             </div>
-            <img src="${tile.image_data_url}" alt="Candidate tile #${tile.rank}" />
+            <img src="${tile.image_data_url}" alt="Candidate satellite tile #${tile.rank}" />
+            <div class="sim-bar"><div style="width:${pct.toFixed(1)}%"></div></div>
             <div class="thumb-meta">
               <span>E ${tile.x.toFixed(0)}</span>
               <span>N ${tile.y.toFixed(0)}</span>
@@ -608,41 +1206,16 @@
         state.lastHeading = res.ground_truth_heading_deg;
       }
       drawOverlay(res);
+      updateFlightSummary();
     }
 
-    function renderStaticScenario() {
-      const b = state.staticBundle;
-      const desc = $("ctrl-desc").value;
-      const herr = nearestValue(b.options.heading_errors_deg, Number($("ctrl-heading-err").value));
-      $("ctrl-heading-err").value = String(herr);
-      $("val-heading-err").textContent = `${herr}°`;
-
-      const radRaw = $("ctrl-radius").value;
-      const radKey = radRaw ? radRaw : "full";
-      const key = `${state.staticPointId}|${desc}|${herr}|${radKey}`;
-      const raw = b.scenarios[key];
-      if (!raw) return;
-
-      const imgs = b.query_images[raw.query_key] || { query: "", north_aligned: "" };
-      const tiles = (raw.top_k_tiles || []).map((t) => ({
-        ...t,
-        image_data_url: b.tile_images[String(t.tile_index)] || "",
-      }));
-
-      const thresh = Number($("ctrl-thresh").value);
-      const rejected = raw.status !== "ok" || (raw.confidence !== null && raw.confidence < thresh);
-      const hydrated = {
-        ...raw,
-        query: imgs.query,
-        north_aligned: imgs.north_aligned,
-        top_k_tiles: tiles,
-        status: rejected ? "no reliable position found" : "ok",
-        predicted_xy: rejected ? null : raw.predicted_xy,
-        horizontal_error_m: rejected ? null : raw.horizontal_error_m,
-        error_radius_m: rejected ? null : raw.error_radius_m,
-        heading_deg: rejected ? null : raw.heading_deg,
-      };
-      renderResult(hydrated);
+    function renderStaticCurrent() {
+      const sc = hydrateStaticScenario(state.wpIndex);
+      if (!sc) return;
+      const total = state.staticBundle.sample_points.length;
+      $("wp-counter").textContent = `WP ${state.wpIndex + 1} / ${total}`;
+      $("ctrl-wp").value = String(state.wpIndex);
+      renderResult(sc);
     }
 
     async function runLocalization(point, heading) {
@@ -657,32 +1230,29 @@
               bestId = pt.id;
             }
           }
-          state.staticPointId = bestId;
+          state.wpIndex = bestId;
         }
-        renderStaticScenario();
+        renderStaticCurrent();
         return;
       }
 
       if (state.busy) return;
       state.busy = true;
-      $("btn-random").disabled = true;
-      $("btn-rerun").disabled = true;
       const banner = $("status-banner");
       banner.classList.remove("ok", "rejected");
       banner.classList.add("busy");
-      $("status-text").textContent = "RUNNING PYTORCH INFERENCE...";
+      $("status-text").textContent = "RUNNING LIVE PYTORCH INFERENCE...";
 
-      const radiusVal = $("ctrl-radius").value;
       const body = {
         map_col: point ? point.col : null,
         map_row: point ? point.row : null,
         heading_deg: heading !== undefined ? heading : null,
-        descriptor: $("ctrl-desc").value,
-        heading_error_deg: Number($("ctrl-heading-err").value),
-        search_radius_m: radiusVal ? Number(radiusVal) : null,
+        descriptor: state.descriptor,
+        heading_error_deg: Number(state.headingError),
+        search_radius_m: state.searchRadius ? Number(state.searchRadius) : null,
         noise_sigma: Number($("ctrl-noise").value),
         brightness_gain: Number($("ctrl-bright").value),
-        confidence_threshold: Number($("ctrl-thresh").value),
+        confidence_threshold: Number(state.rejectThresh),
         top_k: 3,
       };
 
@@ -701,9 +1271,25 @@
         $("status-text").textContent = `ERROR: ${err.message}`;
       } finally {
         state.busy = false;
-        $("btn-random").disabled = false;
-        $("btn-rerun").disabled = false;
       }
+    }
+
+    function togglePlay() {
+      if (state.playTimer) {
+        clearInterval(state.playTimer);
+        state.playTimer = null;
+        $("btn-play").innerHTML = "&#9654; Play Flight";
+        return;
+      }
+      $("btn-play").innerHTML = "&#9208; Pause";
+      state.playTimer = setInterval(() => {
+        if (state.mode === "static" && state.staticBundle) {
+          state.wpIndex = (state.wpIndex + 1) % state.staticBundle.sample_points.length;
+          renderStaticCurrent();
+        } else {
+          runLocalization(null, null);
+        }
+      }, 1800);
     }
 
     function renderArtifacts(artifacts) {
@@ -728,77 +1314,100 @@
 
     function applyMapHeader(map, artifacts) {
       state.map = map;
+      const gsd = Math.abs(map.transform[0]).toFixed(2);
       $("badge-map").textContent = map.name;
       $("badge-crs").textContent = map.epsg ? `UTM EPSG:${map.epsg}` : "Local Metric";
       $("badge-tiles").textContent = String(map.num_tiles);
       $("badge-model").textContent = map.model_name;
+      $("hud-loc").textContent = map.name;
+      $("hud-meta").textContent = `${map.epsg ? "UTM EPSG:" + map.epsg : "Metric"} · ${gsd} m/px · Footprint ${map.footprint_m.toFixed(0)} m`;
+      $("pipe-s1").textContent = `${map.num_tiles} tiles · 50% overlap · ${gsd} m/px`;
       $("map-img").src = map.image_data_url;
-
-      const descSel = $("ctrl-desc");
-      descSel.innerHTML = "";
-      for (const d of map.descriptors) {
-        const opt = document.createElement("option");
-        opt.value = d;
-        opt.textContent = d.toUpperCase();
-        descSel.appendChild(opt);
-      }
-      if (map.descriptors.includes("gem")) descSel.value = "gem";
+      $("map-img").onload = updateScaleBar;
       renderArtifacts(artifacts);
     }
 
+    function setupControls(descriptors, radii, headingErrors) {
+      state.descriptor = descriptors.includes("gem") ? "gem" : descriptors[0];
+      buildSegmented(
+        "seg-desc",
+        descriptors.map((d) => ({ value: d, label: d.toUpperCase() })),
+        state.descriptor,
+        (val) => {
+          state.descriptor = val;
+          runLocalization(state.lastPoint, state.lastHeading);
+        }
+      );
+
+      state.searchRadius = "";
+      buildSegmented(
+        "seg-radius",
+        radii.map((r) => ({ value: r === null ? "" : String(r), label: r === null ? "Full Map" : `${r} m` })),
+        state.searchRadius,
+        (val) => {
+          state.searchRadius = val;
+          runLocalization(state.lastPoint, state.lastHeading);
+        }
+      );
+
+      state.headingError = headingErrors[0];
+      buildSegmented(
+        "seg-herr",
+        headingErrors.map((h) => ({ value: h, label: `${h}°` })),
+        state.headingError,
+        (val) => {
+          state.headingError = Number(val);
+          runLocalization(state.lastPoint, state.lastHeading);
+        }
+      );
+    }
+
     async function init() {
-      // Try live local PyTorch API first; fall back to static Vercel demo_data.json.
+      // Try live local PyTorch API first; fall back seamlessly to static demo_data.json.
       try {
         const resp = await fetch("/api/state");
         if (resp.ok) {
           const data = await resp.json();
           state.mode = "live";
-          $("badge-mode").innerHTML = "Mode: <strong>Live PyTorch</strong>";
-          $("map-hint").textContent = "Click anywhere on the map to run live PyTorch localization";
+          const modeEl = $("badge-mode");
+          modeEl.classList.add("mode-live");
+          modeEl.innerHTML = `<span class="pulse-dot"></span><strong>Live PyTorch</strong>`;
+          $("map-hint").textContent = "Click anywhere on the satellite map to run live PyTorch localization";
+          $("btn-play").innerHTML = "&#9654; Auto Sample";
+          $("btn-prev").textContent = "Random Frame";
+          $("btn-next").textContent = "Re-run Point";
+          $("wp-counter").textContent = "LIVE MODE";
+          $("ctrl-wp").style.display = "none";
+          $("live-sliders").style.display = "grid";
+
           applyMapHeader(data.map, data.artifacts);
+          setupControls(data.map.descriptors, [null, 250, 100], [0, 10, 30]);
           await runLocalization(null, null);
           return;
         }
       } catch (_err) {
-        // Fall through to static bundle
+        // Fall through to static snapshot
       }
 
       const resp = await fetch("./demo_data.json");
       const bundle = await resp.json();
       state.mode = "static";
       state.staticBundle = bundle;
-      state.staticPointId = 0;
+      state.wpIndex = 0;
 
-      const badge = $("badge-mode");
-      badge.classList.add("mode-static");
-      badge.innerHTML = "Mode: <strong>Static Snapshot (Vercel)</strong>";
-      $("map-hint").textContent = "Click any sample pin on the map (or Next UAV Frame) to inspect precomputed DINOv2 results";
-      $("btn-random").textContent = "Next Sample UAV Frame";
-      $("btn-rerun").textContent = "Reset Controls";
-
-      // Configure radius options to match exported static bundle
-      const radSel = $("ctrl-radius");
-      radSel.innerHTML = "";
-      for (const r of bundle.options.search_radii_m) {
-        const opt = document.createElement("option");
-        opt.value = r === null ? "" : String(r);
-        opt.textContent = r === null ? "Full Map (No Prior)" : `${r} m`;
-        radSel.appendChild(opt);
-      }
-      // Configure heading error slider bounds to exported levels
-      const herrs = bundle.options.heading_errors_deg;
-      $("ctrl-heading-err").min = String(Math.min(...herrs));
-      $("ctrl-heading-err").max = String(Math.max(...herrs));
-      $("ctrl-heading-err").step = "10";
-
-      // Noise & brightness perturbations require live backend
-      $("ctrl-noise").disabled = true;
-      $("ctrl-bright").disabled = true;
-      $("field-noise").classList.add("disabled");
-      $("field-bright").classList.add("disabled");
+      const modeEl = $("badge-mode");
+      modeEl.classList.add("mode-static");
+      modeEl.innerHTML = `<span class="pulse-dot" style="background:#f59e0b;box-shadow:0 0 8px #f59e0b"></span><strong>Precomputed PyTorch</strong>`;
+      $("ctrl-wp").max = String(bundle.sample_points.length - 1);
+      $("ctrl-wp").value = "0";
 
       applyMapHeader(bundle.map, bundle.artifacts);
-      renderStaticScenario();
+      setupControls(
+        bundle.options.descriptors,
+        bundle.options.search_radii_m,
+        bundle.options.heading_errors_deg
+      );
+      renderStaticCurrent();
     }
 
     $("map-stage").addEventListener("click", (ev) => {
@@ -809,49 +1418,51 @@
       runLocalization({ col, row }, null);
     });
 
-    $("btn-random").addEventListener("click", () => {
+    $("btn-play").addEventListener("click", togglePlay);
+    $("btn-prev").addEventListener("click", () => {
       if (state.mode === "static" && state.staticBundle) {
-        state.staticPointId = (state.staticPointId + 1) % state.staticBundle.sample_points.length;
-        renderStaticScenario();
+        const n = state.staticBundle.sample_points.length;
+        state.wpIndex = (state.wpIndex - 1 + n) % n;
+        renderStaticCurrent();
       } else {
         runLocalization(null, null);
       }
     });
-
-    $("btn-rerun").addEventListener("click", () => {
-      if (state.mode === "static") {
-        $("ctrl-heading-err").value = "0";
-        $("val-heading-err").textContent = "0°";
-        $("ctrl-radius").value = "";
-        $("ctrl-thresh").value = "0";
-        $("val-thresh").textContent = "0.00";
-        renderStaticScenario();
+    $("btn-next").addEventListener("click", () => {
+      if (state.mode === "static" && state.staticBundle) {
+        const n = state.staticBundle.sample_points.length;
+        state.wpIndex = (state.wpIndex + 1) % n;
+        renderStaticCurrent();
       } else {
         runLocalization(state.lastPoint, state.lastHeading);
       }
     });
+    $("ctrl-wp").addEventListener("input", (e) => {
+      state.wpIndex = Number(e.target.value);
+      renderStaticCurrent();
+    });
 
-    $("ctrl-desc").addEventListener("change", () => {
-      if (state.mode === "static") renderStaticScenario();
+    $("ctrl-thresh").addEventListener("input", (e) => {
+      state.rejectThresh = Number(e.target.value);
+      $("val-thresh").textContent = state.rejectThresh.toFixed(2);
+      if (state.mode === "static") renderStaticCurrent();
+      else runLocalization(state.lastPoint, state.lastHeading);
     });
-    $("ctrl-radius").addEventListener("change", () => {
-      if (state.mode === "static") renderStaticScenario();
-    });
-    $("ctrl-heading-err").addEventListener("input", (e) => {
-      $("val-heading-err").textContent = `${e.target.value}°`;
-      if (state.mode === "static") renderStaticScenario();
-    });
+
     $("ctrl-noise").addEventListener("input", (e) => {
       $("val-noise").textContent = e.target.value;
+    });
+    $("ctrl-noise").addEventListener("change", () => {
+      if (state.mode === "live") runLocalization(state.lastPoint, state.lastHeading);
     });
     $("ctrl-bright").addEventListener("input", (e) => {
       $("val-bright").textContent = `${Number(e.target.value).toFixed(2)}x`;
     });
-    $("ctrl-thresh").addEventListener("input", (e) => {
-      $("val-thresh").textContent = Number(e.target.value).toFixed(2);
-      if (state.mode === "static") renderStaticScenario();
+    $("ctrl-bright").addEventListener("change", () => {
+      if (state.mode === "live") runLocalization(state.lastPoint, state.lastHeading);
     });
 
+    window.addEventListener("resize", updateScaleBar);
     init();
   </script>
 </body>
