@@ -40,8 +40,7 @@ def encode_png_bytes(image: np.ndarray) -> bytes:
     )
 
 
-def encode_png_data_url(image: np.ndarray, *, max_side: int | None = None) -> str:
-    """Encode an ``HxWx3`` uint8 image as a ``data:image/png;base64,...`` URI."""
+def _resize_max_side(image: np.ndarray, max_side: int | None) -> np.ndarray:
     arr = np.ascontiguousarray(image, dtype=np.uint8)
     if max_side is not None and max(arr.shape[:2]) > max_side:
         h, w = arr.shape[:2]
@@ -51,8 +50,49 @@ def encode_png_data_url(image: np.ndarray, *, max_side: int | None = None) -> st
         row_idx = np.linspace(0, h - 1, new_h).astype(int)
         col_idx = np.linspace(0, w - 1, new_w).astype(int)
         arr = arr[np.ix_(row_idx, col_idx)]
+    return arr
+
+
+def encode_png_data_url(image: np.ndarray, *, max_side: int | None = None) -> str:
+    """Encode an ``HxWx3`` uint8 image as a ``data:image/png;base64,...`` URI."""
+    arr = _resize_max_side(image, max_side)
     b64 = base64.b64encode(encode_png_bytes(arr)).decode("ascii")
     return f"data:image/png;base64,{b64}"
+
+
+def encode_jpeg_data_url(
+    image: np.ndarray,
+    *,
+    max_side: int | None = None,
+    quality: int = 84,
+) -> str:
+    """Encode an ``HxWx3`` uint8 RGB image as a compact JPEG data URI via rasterio/GDAL."""
+    import warnings
+
+    arr = _resize_max_side(image, max_side)
+    if arr.ndim != 3 or arr.shape[2] != 3:
+        raise ValueError("image must have shape (H, W, 3)")
+    try:
+        from rasterio.errors import NotGeoreferencedWarning
+        from rasterio.io import MemoryFile
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", NotGeoreferencedWarning)
+            with MemoryFile() as mem:
+                with mem.open(
+                    driver="JPEG",
+                    height=arr.shape[0],
+                    width=arr.shape[1],
+                    count=3,
+                    dtype="uint8",
+                    quality=quality,
+                ) as dst:
+                    dst.write(np.moveaxis(arr, -1, 0))
+                raw = mem.read()
+        b64 = base64.b64encode(raw).decode("ascii")
+        return f"data:image/jpeg;base64,{b64}"
+    except Exception:
+        return encode_png_data_url(arr)
 
 
 @dataclass(frozen=True)

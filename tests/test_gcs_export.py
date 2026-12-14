@@ -42,7 +42,9 @@ def test_export_static_bundle_creates_deduplicated_files(tmp_path: Path) -> None
     bundle = json.loads(data_file.read_text(encoding="utf-8"))
     assert bundle["mode"] == "static"
     assert bundle["map"]["num_tiles"] == len(engine.tiles)
-    assert bundle["map"]["image_data_url"].startswith("data:image/png;base64,")
+    assert bundle["map"]["image_data_url"].startswith(
+        ("data:image/jpeg;base64,", "data:image/png;base64,")
+    )
     assert len(bundle["sample_points"]) == 4
     # 4 points * 2 descriptors * 2 heading errors * 2 radii = 32 scenarios
     assert len(bundle["scenarios"]) == 32

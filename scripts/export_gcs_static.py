@@ -1,4 +1,4 @@
-"""Export a compact static GCS web bundle (`web/`) ready for Vercel deployment."""
+"""Export a compact static GCS web bundle (`web/`) ready for GitHub Pages or Vercel."""
 
 from __future__ import annotations
 
@@ -29,9 +29,15 @@ def main() -> None:
         default=None,
         help="Precomputed tile features .npz (default: <data_dir>/karolar.npz if present)",
     )
+    parser.add_argument(
+        "--label",
+        type=str,
+        default=None,
+        help="Human-readable map title shown in the GCS viewer header",
+    )
     parser.add_argument("--synthetic", action="store_true", help="Force synthetic map generation")
     parser.add_argument("--map-size", type=int, default=1200, help="Synthetic map size in pixels")
-    parser.add_argument("--num-points", type=int, default=8, help="Number of sample UAV points")
+    parser.add_argument("--num-points", type=int, default=8, help="Number of flight waypoints")
     parser.add_argument("--fov", type=float, default=70.0, help="Horizontal camera FOV in degrees")
     parser.add_argument("--seed", type=int, default=0, help="Random seed")
     parser.add_argument(
@@ -80,6 +86,7 @@ def main() -> None:
         args.output,
         num_points=args.num_points,
         seed=args.seed,
+        display_name=args.label,
     )
     data_size_kb = (out_dir / "demo_data.json").stat().st_size / 1024.0
     print(
